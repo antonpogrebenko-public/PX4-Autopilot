@@ -1,0 +1,6 @@
+# Provenance of extras/th3seus_ariadne-lite_bootloader.bin.
+# CI checks out this commit, runs `make <target>` in the firmware build
+# container and requires the result to equal the committed binary.
+repository=antonpogrebenko-public/PX4-Bootloader
+commit=bf56802c76de31b0200e0c6e4ab1582cb49eb981
+target=th3seus_bl
