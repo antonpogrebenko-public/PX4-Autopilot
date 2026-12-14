@@ -1,62 +1,79 @@
-# PX4 Drone Autopilot
+# PX4 Autopilot for Ariadne Lite (TH3SEUS fork)
 
-[![Releases](https://img.shields.io/github/release/PX4/PX4-Autopilot.svg)](https://github.com/PX4/PX4-Autopilot/releases) [![DOI](https://zenodo.org/badge/22634/PX4/PX4-Autopilot.svg)](https://zenodo.org/badge/latestdoi/22634/PX4/PX4-Autopilot)
+This is the TH3SEUS fork of [PX4 Autopilot](https://github.com/PX4/PX4-Autopilot).
+It adds support for the **Ariadne Lite** flight controller on top of PX4 stable
+releases and nothing else: every `th3seus/*` branch is a PX4 release tag plus a
+short, ordered series of TH3SEUS commits, so you can see exactly what differs
+from PX4 with `git log v1.16.1..th3seus/v1.16`.
 
-[![Build Targets](https://github.com/PX4/PX4-Autopilot/actions/workflows/build_all_targets.yml/badge.svg?branch=main)](https://github.com/PX4/PX4-Autopilot/actions/workflows/build_all_targets.yml) [![SITL Tests](https://github.com/PX4/PX4-Autopilot/workflows/SITL%20Tests/badge.svg?branch=master)](https://github.com/PX4/PX4-Autopilot/actions?query=workflow%3A%22SITL+Tests%22)
+| | |
+|---|---|
+| Board | Ariadne Lite: STM32F765 FMU, STM32F103 PX4IO co-processor, dual ICM-42670-P IMUs, MS5611 barometer, LIS3MDL magnetometer, 32 KB FRAM, microSD |
+| Board support | [`boards/th3seus/ariadne-lite`](boards/th3seus/ariadne-lite) ([README](boards/th3seus/ariadne-lite/README.md)) |
+| Build target | `th3seus_ariadne-lite_default` |
+| Current branch | `th3seus/v1.16`, based on PX4 `v1.16.1` |
+| Board ID | 42024 (TH3SEUS bootloader) |
+| Bootloader source | [antonpogrebenko-public/PX4-Bootloader](https://github.com/antonpogrebenko-public/PX4-Bootloader), target `th3seus_bl` |
 
-[![Discord Shield](https://discordapp.com/api/guilds/1022170275984457759/widget.png?style=shield)](https://discord.gg/dronecode)
+## Download
 
-This repository holds the [PX4](http://px4.io) flight control solution for drones, with the main applications located in the [src/modules](https://github.com/PX4/PX4-Autopilot/tree/main/src/modules) directory. It also contains the PX4 Drone Middleware Platform, which provides drivers and middleware to run drones.
+Released firmware is attached to this repository's
+[GitHub Releases](https://github.com/antonpogrebenko-public/PX4-Autopilot/releases):
 
-PX4 is highly portable, OS-independent and supports Linux, NuttX and MacOS out of the box.
+- `ariadne-lite-<version>.px4` — the firmware, for QGroundControl
+- `ariadne-lite-bootloader-<version>.bin` — the recovery bootloader
+- `SHA256SUMS` — checksums of both files
 
-* Official Website: http://px4.io (License: BSD 3-clause, [LICENSE](https://github.com/PX4/PX4-Autopilot/blob/main/LICENSE))
-* [Supported airframes](https://docs.px4.io/main/en/airframes/airframe_reference.html) ([portfolio](https://px4.io/ecosystem/commercial-systems/)):
-  * [Multicopters](https://docs.px4.io/main/en/frames_multicopter/)
-  * [Fixed wing](https://docs.px4.io/main/en/frames_plane/)
-  * [VTOL](https://docs.px4.io/main/en/frames_vtol/)
-  * [Autogyro](https://docs.px4.io/main/en/frames_autogyro/)
-  * [Rover](https://docs.px4.io/main/en/frames_rover/)
-  * many more experimental types (Blimps, Boats, Submarines, High Altitude Balloons, Spacecraft, etc)
-* Releases: [Downloads](https://github.com/PX4/PX4-Autopilot/releases)
+Release tags look like `v1.16.1-1.0.0`: PX4 v1.16.1, Ariadne Lite firmware
+1.0.0. Tags ending in `-rcN` are release candidates. The same files are on the
+TH3SEUS website: <https://th3seus.net/store/ariadne-lite/firmware> (pending).
 
-## Releases
+## Flash with QGroundControl
 
-Release notes and supporting information for PX4 releases can be found on the [Developer Guide](https://docs.px4.io/main/en/releases/).
+QGroundControl's standard PX4 download does not include Ariadne Lite firmware;
+use the custom-file option:
 
-## Building a PX4 based drone, rover, boat or robot
+1. Open QGroundControl with the board unplugged.
+2. Go to **Vehicle Setup → Firmware**, then plug the board in by USB.
+3. Choose **PX4 Pro**, tick **Advanced settings**, choose **Custom firmware file…**.
+4. Pick `ariadne-lite-<version>.px4` and wait for the board to reboot.
 
-The [PX4 User Guide](https://docs.px4.io/main/en/) explains how to assemble [supported vehicles](https://docs.px4.io/main/en/airframes/airframe_reference.html) and fly drones with PX4. See the [forum and chat](https://docs.px4.io/main/en/#getting-help) if you need help!
+Check a download first with `shasum -a 256 -c SHA256SUMS` (macOS) or
+`sha256sum -c SHA256SUMS` (Linux).
 
+**Recovery:** if a board no longer enters its bootloader, write
+`ariadne-lite-bootloader-<version>.bin` at `0x08000000` with STM32 DFU or an
+ST-Link, then flash the `.px4` again. Step by step:
+<https://th3seus.net/store/ariadne-lite/docs/recovery> (pending).
 
-## Changing Code and Contributing
+## Build
 
-This [Developer Guide](https://docs.px4.io/main/en/development/development.html) is for software developers who want to modify the flight stack and middleware (e.g. to add new flight modes), hardware integrators who want to support new flight controller boards and peripherals, and anyone who wants to get PX4 working on a new (unsupported) airframe/vehicle.
+```sh
+git clone --recursive -b th3seus/v1.16 https://github.com/antonpogrebenko-public/PX4-Autopilot.git
+cd PX4-Autopilot
+docker run --rm -v "$PWD":/src -w /src px4io/px4-dev-nuttx-focal:2022-08-12 \
+  bash -c "git config --global --add safe.directory '*' && make th3seus_ariadne-lite_default"
+```
 
-Developers should read the [Guide for Contributions](https://docs.px4.io/main/en/contribute/).
-See the [forum and chat](https://docs.px4.io/main/en/#getting-help) if you need help!
+Output: `build/th3seus_ariadne-lite_default/th3seus_ariadne-lite_default.px4`.
+The container is the one PX4 itself uses for v1.16 NuttX builds; CI uses the
+same image.
 
+## Links
 
-## Weekly Dev Call
+- Product page: <https://th3seus.net/store/ariadne-lite>
+- Documentation: <https://th3seus.net/store/ariadne-lite/docs> (pending)
+- Datasheet: <https://th3seus.net/downloads/ariadne-lite-datasheet.pdf> (pending)
+- Release notes: [`boards/th3seus/ariadne-lite/CHANGELOG.md`](boards/th3seus/ariadne-lite/CHANGELOG.md)
+- Hardware validation record: [`boards/th3seus/ariadne-lite/VALIDATION.md`](boards/th3seus/ariadne-lite/VALIDATION.md)
+- Fork maintenance: [`docs/th3seus-fork.md`](docs/th3seus-fork.md)
 
-The PX4 Dev Team syncs up on a [weekly dev call](https://docs.px4.io/main/en/contribute/).
+Pull requests against `th3seus/*` branches are built by CI; changes that are
+not specific to Ariadne Lite belong upstream in PX4.
 
-> **Note** The dev call is open to all interested developers (not just the core dev team). This is a great opportunity to meet the team and contribute to the ongoing development of the platform. It includes a QA session for newcomers. All regular calls are listed in the [Dronecode calendar](https://www.dronecode.org/calendar/).
+## License and upstream
 
-
-## Maintenance Team
-
-See the latest list of maintainers on [MAINTAINERS](MAINTAINERS.md) file at the root of the project.
-
-For the latest stats on contributors please see the latest stats for the Dronecode ecosystem in our project dashboard under [LFX Insights](https://insights.lfx.linuxfoundation.org/foundation/dronecode). For information on how to update your profile and affiliations please see the following support link on how to [Complete Your LFX Profile](https://docs.linuxfoundation.org/lfx/my-profile/complete-your-lfx-profile). Dronecode publishes a yearly snapshot of contributions and achievements on its [website under the Reports section](https://dronecode.org).
-
-## Supported Hardware
-
-For the most up to date information, please visit [PX4 User Guide > Autopilot Hardware](https://docs.px4.io/main/en/flight_controller/).
-
-## Project Governance
-
-The PX4 Autopilot project including all of its trademarks is hosted under [Dronecode](https://www.dronecode.org/), part of the Linux Foundation.
-
-<a href="https://www.dronecode.org/" style="padding:20px" ><img src="https://dronecode.org/wp-content/uploads/sites/24/2020/08/dronecode_logo_default-1.png" alt="Dronecode Logo" width="110px"/></a>
-<div style="padding:10px">&nbsp;</div>
+PX4 is licensed under the BSD 3-Clause license (see [LICENSE](LICENSE)); the
+TH3SEUS additions use the same license. PX4 is a Dronecode project; this fork
+is maintained by TH3SEUS and is not an official PX4 release. For PX4 itself
+see <https://px4.io> and <https://docs.px4.io>.
