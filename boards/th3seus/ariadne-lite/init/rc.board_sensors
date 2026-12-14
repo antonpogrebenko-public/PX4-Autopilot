@@ -1,0 +1,21 @@
+#!/bin/sh
+#
+# Ariadne Lite specific sensor initialization
+#
+
+# Internal SPI bus sensors (two internal buses: SPI1 and SPI4)
+
+# LIS3MDL Magnetometer on SPI4
+lis3mdl -s -b 4 start
+
+# ICM-42670-P Gyro/Accel on SPI1 (primary IMU)
+icm42670p -s -b 1 -R 8 start
+
+# ICM-42670-P Gyro/Accel on SPI4 (secondary IMU)
+icm42670p -s -b 4 -R 8 start
+
+# MS5611 Barometer on SPI1
+ms5611 -s -b 1 start
+
+# Board ADC
+board_adc start

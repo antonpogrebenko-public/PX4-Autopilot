@@ -1,0 +1,24 @@
+#!/bin/sh
+#
+# Ariadne Lite board defaults
+#
+
+# Battery voltage/current scaling
+# Voltage divider: 10K / 10K = 0.5 ratio, so multiply by 2
+# Adjust these values based on your actual voltage divider calibration
+param set-default BAT1_V_DIV 10.1
+param set-default BAT1_A_PER_V 17.0
+
+# SYS_FMU_TASK must be disabled for FMU+IO boards
+param set-default SYS_FMU_TASK 0
+
+# RC Input - ELRS/CRSF on RC port (UART8 /dev/ttyS5)
+# 300 = RC port as defined in CONFIG_BOARD_SERIAL_RC
+param set-default RC_CRSF_PRT_CFG 300
+
+# Enable CRSF telemetry for bidirectional communication with ELRS
+param set-default RC_CRSF_TEL_EN 1
+
+# Safety button (wired through the IO coprocessor, unrelated to I2C2 --
+# no TCA6507 or any I2C LED driver exists on this board)
+safety_button start
