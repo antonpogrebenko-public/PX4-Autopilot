@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BOARD_DIR: boards/th3seus/ariadne-lite
+  ARIADNE_BOARD_DIR: boards/th3seus/ariadne-lite
   # Public playground API (read-only listing, no token). Override with the
   # repository variable PLAYGROUND_API_URL if it moves.
   PLAYGROUND_API_URL: ${{ vars.PLAYGROUND_API_URL || 'https://playground-api.th3seus.net' }}
@@ -90,6 +90,6 @@ jobs:
           fi
           version="${tag#v*-}"
           python3 .github/scripts/publish_firmware.py notes \
-            --changelog "${BOARD_DIR}/CHANGELOG.md" --version "$version" > notes.md
+            --changelog "${ARIADNE_BOARD_DIR}/CHANGELOG.md" --version "$version" > notes.md
           python3 .github/scripts/publish_firmware.py publish \
             --dir dl --tag "$tag" --git-sha "$GITHUB_SHA" --notes-file notes.md

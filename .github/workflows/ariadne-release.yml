@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TARGET: th3seus_ariadne-lite_default
-  BOARD_DIR: boards/th3seus/ariadne-lite
+  ARIADNE_TARGET: th3seus_ariadne-lite_default
+  ARIADNE_BOARD_DIR: boards/th3seus/ariadne-lite
 
 jobs:
   validate:
@@ -64,7 +64,7 @@ jobs:
       - name: CHANGELOG has a section for the version
         run: |
           python3 .github/scripts/publish_firmware.py notes \
-            --changelog "${BOARD_DIR}/CHANGELOG.md" \
+            --changelog "${ARIADNE_BOARD_DIR}/CHANGELOG.md" \
             --version "${{ steps.tag.outputs.version }}"
 
       - name: Existing GitHub Release
@@ -99,20 +99,20 @@ jobs:
         run: git config --system --add safe.directory '*'
 
       - name: Build
-        run: make ${TARGET}
+        run: make ${ARIADNE_TARGET}
 
       - name: Size, board ID and embedded version equal the tag
         run: |
-          python3 .github/scripts/check_px4.py build/${TARGET}/${TARGET}.px4 \
+          python3 .github/scripts/check_px4.py build/${ARIADNE_TARGET}/${ARIADNE_TARGET}.px4 \
             --expect-tag "${{ needs.validate.outputs.tag }}" \
-            --git-header build/${TARGET}/src/lib/version/build_git_version.h
+            --git-header build/${ARIADNE_TARGET}/src/lib/version/build_git_version.h
 
       - name: Assemble assets
         run: |
           v="${{ needs.validate.outputs.version }}"
           mkdir -p release
-          cp build/${TARGET}/${TARGET}.px4 "release/ariadne-lite-${v}.px4"
-          cp ${BOARD_DIR}/extras/th3seus_ariadne-lite_bootloader.bin "release/ariadne-lite-bootloader-${v}.bin"
+          cp build/${ARIADNE_TARGET}/${ARIADNE_TARGET}.px4 "release/ariadne-lite-${v}.px4"
+          cp ${ARIADNE_BOARD_DIR}/extras/th3seus_ariadne-lite_bootloader.bin "release/ariadne-lite-bootloader-${v}.bin"
           cd release
           sha256sum "ariadne-lite-${v}.px4" "ariadne-lite-bootloader-${v}.bin" > SHA256SUMS
           cat SHA256SUMS
@@ -149,7 +149,7 @@ jobs:
           v="${{ needs.validate.outputs.version }}"
           px4="${{ needs.validate.outputs.px4_version }}"
           python3 .github/scripts/publish_firmware.py notes \
-            --changelog "${BOARD_DIR}/CHANGELOG.md" --version "$v" > notes.md
+            --changelog "${ARIADNE_BOARD_DIR}/CHANGELOG.md" --version "$v" > notes.md
           flags=()
           if [ "${{ needs.validate.outputs.prerelease }}" = "true" ]; then flags+=(--prerelease); fi
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -192,6 +192,6 @@ jobs:
           FIRMWARE_API_URL: ${{ vars.FIRMWARE_API_URL }}
         run: |
           python3 .github/scripts/publish_firmware.py notes \
-            --changelog "${BOARD_DIR}/CHANGELOG.md" --version "${{ needs.validate.outputs.version }}" > notes.md
+            --changelog "${ARIADNE_BOARD_DIR}/CHANGELOG.md" --version "${{ needs.validate.outputs.version }}" > notes.md
           python3 .github/scripts/publish_firmware.py publish \
             --dir dl --tag "${{ needs.validate.outputs.tag }}" --git-sha "$GITHUB_SHA" --notes-file notes.md

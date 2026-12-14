@@ -19,8 +19,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  TARGET: th3seus_ariadne-lite_default
-  BOARD_DIR: boards/th3seus/ariadne-lite
+  ARIADNE_TARGET: th3seus_ariadne-lite_default
+  ARIADNE_BOARD_DIR: boards/th3seus/ariadne-lite
   # Result of task 2.2: the th3seus_bl build is byte-reproducible in the
   # pinned container, so a mismatch with the committed bootloader is an
   # error ("error") rather than a warning ("warning").
@@ -72,20 +72,20 @@ jobs:
           ccache -z
 
       - name: Build
-        run: make ${TARGET}
+        run: make ${ARIADNE_TARGET}
 
       - name: Check image size and board ID
-        run: python3 .github/scripts/check_px4.py build/${TARGET}/${TARGET}.px4
+        run: python3 .github/scripts/check_px4.py build/${ARIADNE_TARGET}/${ARIADNE_TARGET}.px4
 
       - name: Check the bootloader is in ROMFS and builds as an ELF
         run: |
           # /etc/extras/th3seus_ariadne-lite_bootloader.bin for bl_update
-          cmp build/${TARGET}/etc/extras/th3seus_ariadne-lite_bootloader.bin \
-              ${BOARD_DIR}/extras/th3seus_ariadne-lite_bootloader.bin
-          grep -q 'th3seus_ariadne-lite_bootloader.bin' build/${TARGET}/ROMFS/nsh_romfsimg.c
+          cmp build/${ARIADNE_TARGET}/etc/extras/th3seus_ariadne-lite_bootloader.bin \
+              ${ARIADNE_BOARD_DIR}/extras/th3seus_ariadne-lite_bootloader.bin
+          grep -q 'th3seus_ariadne-lite_bootloader.bin' build/${ARIADNE_TARGET}/ROMFS/nsh_romfsimg.c
           # at v1.16.1 bootloader_elf is an on-demand target, not part of "all"
-          cmake --build build/${TARGET} --target bootloader_elf
-          test -f build/${TARGET}/th3seus_ariadne-lite_bootloader.elf
+          cmake --build build/${ARIADNE_TARGET} --target bootloader_elf
+          test -f build/${ARIADNE_TARGET}/th3seus_ariadne-lite_bootloader.elf
           echo "bootloader in ROMFS and th3seus_ariadne-lite_bootloader.elf built"
 
       - name: ccache statistics
@@ -95,12 +95,12 @@ jobs:
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.TARGET }}-${{ github.sha }}
+          name: ${{ env.ARIADNE_TARGET }}-${{ github.sha }}
           path: |
-            build/${{ env.TARGET }}/${{ env.TARGET }}.px4
-            build/${{ env.TARGET }}/${{ env.TARGET }}.bin
-            build/${{ env.TARGET }}/${{ env.TARGET }}.elf
-            build/${{ env.TARGET }}/parameters.xml
+            build/${{ env.ARIADNE_TARGET }}/${{ env.ARIADNE_TARGET }}.px4
+            build/${{ env.ARIADNE_TARGET }}/${{ env.ARIADNE_TARGET }}.bin
+            build/${{ env.ARIADNE_TARGET }}/${{ env.ARIADNE_TARGET }}.elf
+            build/${{ env.ARIADNE_TARGET }}/parameters.xml
           if-no-files-found: error
 
   bootloader:
@@ -116,7 +116,7 @@ jobs:
       - name: Read bootloader.ref
         id: ref
         run: |
-          ref="${BOARD_DIR}/bootloader.ref"
+          ref="${ARIADNE_BOARD_DIR}/bootloader.ref"
           repository=$(sed -n 's/^repository=//p' "$ref")
           commit=$(sed -n 's/^commit=//p' "$ref")
           target=$(sed -n 's/^target=//p' "$ref")
@@ -136,12 +136,15 @@ jobs:
 
       - name: Build the bootloader
         working-directory: PX4-Bootloader
-        run: make ${{ steps.ref.outputs.target }}
+        run: |
+          # libopencm3 header generation calls `python`; the container only has python3
+          command -v python >/dev/null || ln -s "$(command -v python3)" /usr/local/bin/python
+          make ${{ steps.ref.outputs.target }}
 
       - name: Compare with the committed binary
         run: |
           built="PX4-Bootloader/build/${{ steps.ref.outputs.target }}/${{ steps.ref.outputs.target }}.bin"
-          committed="${BOARD_DIR}/extras/th3seus_ariadne-lite_bootloader.bin"
+          committed="${ARIADNE_BOARD_DIR}/extras/th3seus_ariadne-lite_bootloader.bin"
           sha256sum "$built" "$committed"
           if cmp -s "$built" "$committed"; then
             echo "bootloader matches the committed binary"
