@@ -1,6 +1,9 @@
 # Provenance of extras/th3seus_ariadne-lite_bootloader.bin.
 # CI checks out this commit, runs `make <target>` in the firmware build
 # container and requires the result to equal the committed binary.
+# Verified 2026-12-14 (CI run 49363284393): the container build is
+# byte-identical, sha256 b4bc882557dc1c87157d2af17de549ee3e705f16cd05f9901dda23d6a35fbd87.
+# Boards flashed during alpha testing carry a gcc 10.3 build of the same source.
 repository=antonpogrebenko-public/PX4-Bootloader
 commit=bf56802c76de31b0200e0c6e4ab1582cb49eb981
 target=th3seus_bl
