@@ -1,0 +1,16 @@
+module_name: bmp180
+
+parameters:
+    - group: Sensors
+      definitions:
+        SENS_EN_BMP180:
+            description:
+                short: Enable BMP180 barometer (external I2C)
+                long: |
+                    Start the bmp180 driver at boot. It probes the external I2C
+                    buses for a Bosch BMP180 at address 0x77. When no device
+                    answers, the driver reports that none was found and the
+                    boot continues.
+            type: boolean
+            default: 0
+            reboot_required: true
