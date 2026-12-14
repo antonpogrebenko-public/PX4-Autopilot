@@ -19,3 +19,19 @@ ms5611 -s -b 1 start
 
 # Board ADC
 board_adc start
+
+# Optional external I2C peripherals, off unless enabled by parameter.
+# Without a device the driver reports that none was found and the
+# script continues.
+
+# BMP180 barometer
+if param compare -s SENS_EN_BMP180 1
+then
+	bmp180 -X start
+fi
+
+# SSD1306 OLED display (flight mode and arming state)
+if param compare -s SENS_EN_SSD1306 1
+then
+	ssd1306 -X -a 0x3C start
+fi
