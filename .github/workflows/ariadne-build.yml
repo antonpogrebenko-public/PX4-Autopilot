@@ -1,0 +1,160 @@
+# Ariadne Lite fork CI: build the firmware and the bootloader on every push
+# to a th3seus/* branch and on every pull request. GitHub-hosted runners
+# only, no secrets, nothing is published.
+name: Ariadne Lite build
+
+on:
+  push:
+    branches:
+      - 'th3seus/**'
+  pull_request:
+    branches:
+      - 'th3seus/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ariadne-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TARGET: th3seus_ariadne-lite_default
+  BOARD_DIR: boards/th3seus/ariadne-lite
+  # Result of task 2.2: the th3seus_bl build is byte-reproducible in the
+  # pinned container, so a mismatch with the committed bootloader is an
+  # error ("error") rather than a warning ("warning").
+  BOOTLOADER_COMPARE: error
+
+jobs:
+  closed-files:
+    name: Closed-hardware guard
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: No schematics, layouts or PDFs under boards/th3seus/
+        run: bash .github/scripts/check_closed_files.sh .
+
+  firmware:
+    name: Firmware (th3seus_ariadne-lite_default)
+    runs-on: ubuntu-24.04
+    container:
+      image: px4io/px4-dev-nuttx-focal:2022-08-12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Trust the workspace for git
+        run: git config --system --add safe.directory '*'
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ariadne-ccache-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            ariadne-ccache-${{ github.ref_name }}-
+            ariadne-ccache-
+
+      - name: Configure ccache
+        run: |
+          mkdir -p ~/.ccache
+          echo "base_dir = ${GITHUB_WORKSPACE}" > ~/.ccache/ccache.conf
+          echo "compression = true" >> ~/.ccache/ccache.conf
+          echo "compression_level = 6" >> ~/.ccache/ccache.conf
+          echo "max_size = 200M" >> ~/.ccache/ccache.conf
+          echo "hash_dir = false" >> ~/.ccache/ccache.conf
+          ccache -z
+
+      - name: Build
+        run: make ${TARGET}
+
+      - name: Check image size and board ID
+        run: python3 .github/scripts/check_px4.py build/${TARGET}/${TARGET}.px4
+
+      - name: Check the bootloader is in ROMFS and builds as an ELF
+        run: |
+          # /etc/extras/th3seus_ariadne-lite_bootloader.bin for bl_update
+          cmp build/${TARGET}/etc/extras/th3seus_ariadne-lite_bootloader.bin \
+              ${BOARD_DIR}/extras/th3seus_ariadne-lite_bootloader.bin
+          grep -q 'th3seus_ariadne-lite_bootloader.bin' build/${TARGET}/ROMFS/nsh_romfsimg.c
+          # at v1.16.1 bootloader_elf is an on-demand target, not part of "all"
+          cmake --build build/${TARGET} --target bootloader_elf
+          test -f build/${TARGET}/th3seus_ariadne-lite_bootloader.elf
+          echo "bootloader in ROMFS and th3seus_ariadne-lite_bootloader.elf built"
+
+      - name: ccache statistics
+        if: always()
+        run: ccache -s
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.TARGET }}-${{ github.sha }}
+          path: |
+            build/${{ env.TARGET }}/${{ env.TARGET }}.px4
+            build/${{ env.TARGET }}/${{ env.TARGET }}.bin
+            build/${{ env.TARGET }}/${{ env.TARGET }}.elf
+            build/${{ env.TARGET }}/parameters.xml
+          if-no-files-found: error
+
+  bootloader:
+    name: Bootloader (th3seus_bl) matches the committed binary
+    runs-on: ubuntu-24.04
+    container:
+      image: px4io/px4-dev-nuttx-focal:2022-08-12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Read bootloader.ref
+        id: ref
+        run: |
+          ref="${BOARD_DIR}/bootloader.ref"
+          repository=$(sed -n 's/^repository=//p' "$ref")
+          commit=$(sed -n 's/^commit=//p' "$ref")
+          target=$(sed -n 's/^target=//p' "$ref")
+          echo "$repository@$commit ($target)"
+          echo "$commit" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::bootloader.ref commit must be a full SHA"; exit 1; }
+          echo "repository=$repository" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.ref.outputs.repository }}
+          ref: ${{ steps.ref.outputs.commit }}
+          path: PX4-Bootloader
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Build the bootloader
+        working-directory: PX4-Bootloader
+        run: make ${{ steps.ref.outputs.target }}
+
+      - name: Compare with the committed binary
+        run: |
+          built="PX4-Bootloader/build/${{ steps.ref.outputs.target }}/${{ steps.ref.outputs.target }}.bin"
+          committed="${BOARD_DIR}/extras/th3seus_ariadne-lite_bootloader.bin"
+          sha256sum "$built" "$committed"
+          if cmp -s "$built" "$committed"; then
+            echo "bootloader matches the committed binary"
+          elif [ "$BOOTLOADER_COMPARE" = "error" ]; then
+            echo "::error::rebuilt bootloader differs from ${committed}"
+            exit 1
+          else
+            echo "::warning::rebuilt bootloader differs from ${committed}"
+          fi
+
+      - name: Upload bootloader
+        uses: actions/upload-artifact@v4
+        with:
+          name: th3seus_bl-${{ github.sha }}
+          path: PX4-Bootloader/build/${{ steps.ref.outputs.target }}/${{ steps.ref.outputs.target }}.bin
+          if-no-files-found: error
