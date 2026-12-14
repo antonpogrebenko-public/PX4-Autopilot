@@ -1,0 +1,16 @@
+module_name: ssd1306
+
+parameters:
+    - group: Sensors
+      definitions:
+        SENS_EN_SSD1306:
+            description:
+                short: Enable SSD1306 OLED display (external I2C)
+                long: |
+                    Start the ssd1306 driver at boot. It probes the external I2C
+                    buses for a 128x64 SSD1306 OLED at address 0x3C and shows the
+                    flight mode and arming state. When no device answers, the
+                    driver reports that none was found and the boot continues.
+            type: boolean
+            default: 0
+            reboot_required: true
