@@ -142,7 +142,7 @@ never by replacing files. Do not delete and recreate a release tag.
 2. If the publish job fails (for example the channel was down), re-run it
    ("Re-run failed jobs"). It downloads the GitHub Release files again and
    sends the same bytes.
-3. Check the release on the playground website.
+3. Check the release in the playground API listing (`curl -s https://playground-api.th3seus.net/api/firmware/ariadne-lite/releases`). Both websites prerender from the production API, so the playground site does not show it.
 4. Promote: Actions → **Promote to production** → Run workflow → **Use
    workflow from: Tags → `<tag>`** (no inputs), or
    `gh workflow run promote.yml --ref <tag>`. The run refuses a branch ref,
