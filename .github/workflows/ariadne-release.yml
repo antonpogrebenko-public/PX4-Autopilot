@@ -1,0 +1,197 @@
+# Ariadne Lite release: a tag v<px4>-<vendor>[-rcN] on a th3seus/* branch
+# builds the firmware, creates the GitHub Release with exactly three assets
+# and publishes those Release bytes to the playground release channel.
+name: Ariadne Lite release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ariadne-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TARGET: th3seus_ariadne-lite_default
+  BOARD_DIR: boards/th3seus/ariadne-lite
+
+jobs:
+  validate:
+    name: Validate tag and changelog
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      px4_version: ${{ steps.tag.outputs.px4_version }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+      already_released: ${{ steps.existing.outputs.already_released }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag format
+        id: tag
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          python3 .github/scripts/publish_firmware.py tag-from-ref --ref "$GITHUB_REF"
+          version=$(echo "$tag" | sed -E 's/^v[0-9]+\.[0-9]+\.[0-9]+-//')
+          px4_version=$(echo "$tag" | sed -E 's/^(v[0-9]+\.[0-9]+\.[0-9]+)-.*/\1/')
+          case "$version" in *-rc*) prerelease=true ;; *) prerelease=false ;; esac
+          echo "tag=$tag version=$version px4_version=$px4_version prerelease=$prerelease"
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "px4_version=$px4_version"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Commit is on a th3seus/* branch
+        run: |
+          git fetch --no-tags origin '+refs/heads/th3seus/*:refs/remotes/origin/th3seus/*'
+          branches=$(git branch -r --contains "$GITHUB_SHA" --list 'origin/th3seus/*')
+          if [ -z "$branches" ]; then
+            echo "::error::$GITHUB_SHA is not reachable from any th3seus/* branch"
+            exit 1
+          fi
+          echo "reachable from:"; echo "$branches"
+
+      - name: CHANGELOG has a section for the version
+        run: |
+          python3 .github/scripts/publish_firmware.py notes \
+            --changelog "${BOARD_DIR}/CHANGELOG.md" \
+            --version "${{ steps.tag.outputs.version }}"
+
+      - name: Existing GitHub Release
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          if count=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' 2>/dev/null) \
+             && [ "$count" -gt 0 ]; then
+            echo "::notice::$tag is already released ($count assets); its assets are left unchanged"
+            echo "already_released=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already_released=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build and assemble release assets
+    needs: validate
+    if: needs.validate.outputs.already_released != 'true'
+    runs-on: ubuntu-24.04
+    container:
+      image: px4io/px4-dev-nuttx-focal:2022-08-12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Trust the workspace for git
+        run: git config --system --add safe.directory '*'
+
+      - name: Build
+        run: make ${TARGET}
+
+      - name: Size, board ID and embedded version equal the tag
+        run: |
+          python3 .github/scripts/check_px4.py build/${TARGET}/${TARGET}.px4 \
+            --expect-tag "${{ needs.validate.outputs.tag }}" \
+            --git-header build/${TARGET}/src/lib/version/build_git_version.h
+
+      - name: Assemble assets
+        run: |
+          v="${{ needs.validate.outputs.version }}"
+          mkdir -p release
+          cp build/${TARGET}/${TARGET}.px4 "release/ariadne-lite-${v}.px4"
+          cp ${BOARD_DIR}/extras/th3seus_ariadne-lite_bootloader.bin "release/ariadne-lite-bootloader-${v}.bin"
+          cd release
+          sha256sum "ariadne-lite-${v}.px4" "ariadne-lite-bootloader-${v}.bin" > SHA256SUMS
+          cat SHA256SUMS
+          sha256sum -c SHA256SUMS
+          ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: release/
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub Release
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: release
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ needs.validate.outputs.tag }}"
+          v="${{ needs.validate.outputs.version }}"
+          px4="${{ needs.validate.outputs.px4_version }}"
+          python3 .github/scripts/publish_firmware.py notes \
+            --changelog "${BOARD_DIR}/CHANGELOG.md" --version "$v" > notes.md
+          flags=()
+          if [ "${{ needs.validate.outputs.prerelease }}" = "true" ]; then flags+=(--prerelease); fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # a release without assets (e.g. created by hand): attach, never replace
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" \
+              "release/ariadne-lite-${v}.px4" "release/ariadne-lite-bootloader-${v}.bin" release/SHA256SUMS
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" \
+              --title "Ariadne Lite firmware ${v} (PX4 ${px4})" --notes-file notes.md \
+              "release/ariadne-lite-${v}.px4" "release/ariadne-lite-bootloader-${v}.bin" release/SHA256SUMS
+          fi
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+
+  publish:
+    name: Publish to the playground release channel
+    needs: [validate, release]
+    # Runs after a fresh release, and also when the tag was already released,
+    # so re-running the workflow retries a publish that failed.
+    if: >-
+      always() && needs.validate.result == 'success' &&
+      (needs.release.result == 'success' || needs.validate.outputs.already_released == 'true')
+    runs-on: ubuntu-24.04
+    environment: release-playground
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download the GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dl
+          gh release download "${{ needs.validate.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --dir dl
+          cd dl && sha256sum -c SHA256SUMS
+
+      - name: Publish
+        env:
+          FIRMWARE_RELEASE_TOKEN: ${{ secrets.FIRMWARE_RELEASE_TOKEN }}
+          FIRMWARE_API_URL: ${{ vars.FIRMWARE_API_URL }}
+        run: |
+          python3 .github/scripts/publish_firmware.py notes \
+            --changelog "${BOARD_DIR}/CHANGELOG.md" --version "${{ needs.validate.outputs.version }}" > notes.md
+          python3 .github/scripts/publish_firmware.py publish \
+            --dir dl --tag "${{ needs.validate.outputs.tag }}" --git-sha "$GITHUB_SHA" --notes-file notes.md

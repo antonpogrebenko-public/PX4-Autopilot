@@ -1,0 +1,95 @@
+# Promote an Ariadne Lite release to the production release channel.
+#
+# Dispatch from the release tag itself: Actions -> Promote to production ->
+# Run workflow -> "Use workflow from: <tag>". There are no inputs. The job
+# publishes the GitHub Release bytes, only after checking them against
+# SHA256SUMS and against the playground channel's listing. -rc tags are
+# allowed and are published to production as prereleases.
+name: Promote to production
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BOARD_DIR: boards/th3seus/ariadne-lite
+  # Public playground API (read-only listing, no token). Override with the
+  # repository variable PLAYGROUND_API_URL if it moves.
+  PLAYGROUND_API_URL: ${{ vars.PLAYGROUND_API_URL || 'https://playground-api.th3seus.net' }}
+
+jobs:
+  verify:
+    name: Verify release and playground listing
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Tag from the dispatch ref (refuses branches)
+        id: tag
+        run: |
+          tag=$(python3 .github/scripts/publish_firmware.py tag-from-ref --ref "$GITHUB_REF")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "promoting $tag"
+
+      - name: Download the GitHub Release assets and check SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dl
+          gh release download "${{ steps.tag.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --dir dl
+          (cd dl && sha256sum -c SHA256SUMS)
+          python3 .github/scripts/publish_firmware.py verify --dir dl --tag "${{ steps.tag.outputs.tag }}"
+
+      - name: Playground lists this version with identical SHA-256 values
+        run: |
+          python3 .github/scripts/publish_firmware.py check-playground \
+            --dir dl --tag "${{ steps.tag.outputs.tag }}" --listing-url "$PLAYGROUND_API_URL"
+
+  publish-prod:
+    name: Publish to production
+    needs: verify
+    runs-on: ubuntu-24.04
+    # Owner approval and the prod token; used by no other workflow.
+    environment: release-prod
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download the GitHub Release assets and check them again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ needs.verify.outputs.tag }}"
+          test "refs/tags/$tag" = "$GITHUB_REF"
+          mkdir -p dl
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir dl
+          (cd dl && sha256sum -c SHA256SUMS)
+          python3 .github/scripts/publish_firmware.py check-playground \
+            --dir dl --tag "$tag" --listing-url "$PLAYGROUND_API_URL"
+
+      - name: Publish
+        env:
+          FIRMWARE_RELEASE_TOKEN: ${{ secrets.FIRMWARE_RELEASE_TOKEN }}
+          FIRMWARE_API_URL: ${{ vars.FIRMWARE_API_URL }}
+        run: |
+          tag="${{ needs.verify.outputs.tag }}"
+          if [ -z "$FIRMWARE_RELEASE_TOKEN" ]; then
+            echo "::error::release-prod has no FIRMWARE_RELEASE_TOKEN; nothing was promoted"
+            exit 1
+          fi
+          version="${tag#v*-}"
+          python3 .github/scripts/publish_firmware.py notes \
+            --changelog "${BOARD_DIR}/CHANGELOG.md" --version "$version" > notes.md
+          python3 .github/scripts/publish_firmware.py publish \
+            --dir dl --tag "$tag" --git-sha "$GITHUB_SHA" --notes-file notes.md
