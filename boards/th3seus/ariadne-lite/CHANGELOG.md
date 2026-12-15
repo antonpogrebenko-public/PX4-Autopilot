@@ -11,7 +11,7 @@ candidate for. A released version is never rebuilt or republished.
 
 ## [Unreleased]
 
-## [1.0.0] - unreleased
+## [1.0.0] - 2026-12-16
 
 First public release, based on PX4 v1.16.1.
 
@@ -31,6 +31,7 @@ First public release, based on PX4 v1.16.1.
 
 ### Validation
 
-- Bench and flight validation on the v1.16.1 base is recorded in
-  [VALIDATION.md](VALIDATION.md). Until it is complete only release
-  candidates are published.
+- Same source as release candidate 1.0.0-rc1, which was checked on a board:
+  all sensors detected with sane readings. Released as stable by owner
+  decision on 2026-12-16; the remaining bench items and the flight session are
+  recorded in [VALIDATION.md](VALIDATION.md) as they are run.

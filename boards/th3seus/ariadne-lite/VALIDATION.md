@@ -55,13 +55,17 @@ alpha-build flight logs and record parameter differences.
 
 Bench session:
 
+The owner released 1.0.0 on 2026-12-16 from the 1.0.0-rc1 source after
+checking the sensors (B3–B5) on a board. The other bench items and the flight
+session were not yet run then; record them below as they are.
+
 | # | Date | Firmware | Result | Evidence / notes |
 |---|------|----------|--------|------------------|
 | B1 | | | | |
 | B2 | | | | |
-| B3 | | | | |
-| B4 | | | | |
-| B5 | | | | |
+| B3 | 2026-12-16 | v1.16.1-1.0.0-rc1 | pass | owner bench check: all sensors working |
+| B4 | 2026-12-16 | v1.16.1-1.0.0-rc1 | pass | owner bench check: all sensors working |
+| B5 | 2026-12-16 | v1.16.1-1.0.0-rc1 | pass | owner bench check: all sensors working |
 | B6 | | | | |
 | B7 | | | | |
 | B8 | | | | |
