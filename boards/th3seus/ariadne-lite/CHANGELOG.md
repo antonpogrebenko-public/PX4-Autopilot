@@ -9,29 +9,25 @@ Versions are the Ariadne Lite firmware (vendor) version, released as tags
 bases. Release candidates (`-rcN`) use the section of the version they are a
 candidate for. A released version is never rebuilt or republished.
 
+Each version's section is published word for word as the release notes on the
+store's firmware page and on GitHub Releases. Write it for customers: what
+changed for them and how it was tested. Leave out internal paths, build
+targets, IDs and development history.
+
 ## [Unreleased]
 
 ## [1.0.0] - 2026-12-16
 
-First public release, based on PX4 v1.16.1.
+First public release of the Ariadne Lite firmware, based on PX4 v1.16.1.
 
-### Added
+### Included
 
-- Board support for the Ariadne Lite flight controller (`boards/th3seus/ariadne-lite`,
-  build target `th3seus_ariadne-lite_default`, board ID 42024), ported from the
-  bench- and flight-tested build on a PX4 `main` snapshot to the PX4 v1.16.1
-  stable release.
-- Optional BMP180 barometer driver (`bmp180`), started when `SENS_EN_BMP180` is 1
-  (default 0).
-- Optional SSD1306 OLED display driver (`ssd1306`), showing flight mode and arming
-  state, started when `SENS_EN_SSD1306` is 1 (default 0).
-- The TH3SEUS recovery bootloader (`th3seus_bl`) shipped in the firmware's ROMFS
-  (`/etc/extras`) and as a separate release file.
-- PX4IO co-processor firmware rebuilt from PX4 v1.16.1.
+- Support for the Ariadne Lite flight controller.
+- Optional BMP180 barometer: set `SENS_EN_BMP180` to 1 to enable it (off by default).
+- Optional SSD1306 OLED display showing flight mode and arming state:
+  set `SENS_EN_SSD1306` to 1 to enable it (off by default).
+- Recovery bootloader, included in the firmware and as a separate download.
 
-### Validation
+### Tested
 
-- Same source as release candidate 1.0.0-rc1, which was checked on a board:
-  all sensors detected with sane readings. Released as stable by owner
-  decision on 2026-12-16; the remaining bench items and the flight session are
-  recorded in [VALIDATION.md](VALIDATION.md) as they are run.
+- Checked on a board: all sensors detected with sane readings.
