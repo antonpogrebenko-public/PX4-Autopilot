@@ -16,7 +16,7 @@ targets, IDs and development history.
 
 ## [Unreleased]
 
-## [1.0.1] - unreleased
+## [1.0.1] - 2026-12-19
 
 Fixes airspeed sensors and adds PX4 features that 1.0.0 left out.
 
@@ -33,6 +33,11 @@ Fixes airspeed sensors and adds PX4 features that 1.0.0 left out.
 - Attitude autotuning for fixed-wing and multicopter vehicles.
 - Hover thrust estimation for multicopters: the hover throttle is learned in
   flight instead of taken only from `MPC_THR_HOVER`.
+
+### Tested
+
+- Checked on a board with an MS4525DO airspeed sensor: airspeed shows in
+  QGroundControl and the preflight check passes.
 
 ## [1.0.0] - 2026-12-16
 

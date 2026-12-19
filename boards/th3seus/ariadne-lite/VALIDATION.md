@@ -34,6 +34,7 @@ screenshot, console capture). Keep earlier bases' tables; they are the history.
 | B18 | Optional drivers off by default | default parameters: neither `bmp180` nor `ssd1306` is running |
 | B19 | Bootloader recovery | erase/overwrite the bootloader, write the release `ariadne-lite-bootloader-<version>.bin` at `0x08000000` with STM32 DFU or an ST-Link; board enumerates as "PX4 BL TH3SEUS" and accepts the `.px4` through QGC |
 | B20 | HITL daemon connects | the TH3SEUS HITL daemon connects to the board over USB |
+| B21 | Airspeed sensor | `SENS_EN_MS4525DO=1`, `SYS_HAS_NUM_ASPD=1`, MS4525DO on an external I2C port: `ms4525do status` reads without errors, airspeed shows in QGC and responds to the pitot, no "No airspeed data" preflight failure |
 
 ## Flight checklist
 
@@ -81,6 +82,7 @@ session were not yet run then; record them below as they are.
 | B18 | | | | |
 | B19 | | | | |
 | B20 | | | | |
+| B21 | 2026-12-19 | 1.0.1 candidate (CI build of c0ce2f57c8) | pass | owner bench check: MS4525DO on I2C2, airspeed in QGC, no preflight error. Fails on 1.0.0 (airspeed_selector not built) |
 
 Flight session:
 
