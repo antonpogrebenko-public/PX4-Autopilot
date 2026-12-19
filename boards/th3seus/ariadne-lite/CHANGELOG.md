@@ -16,6 +16,24 @@ targets, IDs and development history.
 
 ## [Unreleased]
 
+## [1.0.1] - unreleased
+
+Fixes airspeed sensors and adds PX4 features that 1.0.0 left out.
+
+### Fixed
+
+- Airspeed sensors work: the airspeed reading now reaches the flight
+  controller, the preflight checks and QGroundControl. In 1.0.0 the preflight
+  check reported "No airspeed data" and the airspeed stayed at 0 even with a
+  working, calibrated sensor.
+
+### Added
+
+- VTOL airframes.
+- Attitude autotuning for fixed-wing and multicopter vehicles.
+- Hover thrust estimation for multicopters: the hover throttle is learned in
+  flight instead of taken only from `MPC_THR_HOVER`.
+
 ## [1.0.0] - 2026-12-16
 
 First public release of the Ariadne Lite firmware, based on PX4 v1.16.1.
