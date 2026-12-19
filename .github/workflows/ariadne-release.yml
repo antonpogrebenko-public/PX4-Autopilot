@@ -107,6 +107,12 @@ jobs:
             --expect-tag "${{ needs.validate.outputs.tag }}" \
             --git-header build/${ARIADNE_TARGET}/src/lib/version/build_git_version.h
 
+      - name: Every module the vehicle startup scripts start is built
+        run: |
+          python3 .github/scripts/check_startup_modules.py \
+            --boardconfig build/${ARIADNE_TARGET}/boardconfig \
+            --init-dir build/${ARIADNE_TARGET}/etc/init.d
+
       - name: Assemble assets
         run: |
           v="${{ needs.validate.outputs.version }}"

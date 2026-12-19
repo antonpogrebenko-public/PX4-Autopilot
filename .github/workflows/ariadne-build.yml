@@ -37,6 +37,9 @@ jobs:
       - name: No schematics, layouts or PDFs under boards/th3seus/
         run: bash .github/scripts/check_closed_files.sh .
 
+      - name: CI script tests
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+
   firmware:
     name: Firmware (th3seus_ariadne-lite_default)
     runs-on: ubuntu-24.04
@@ -76,6 +79,12 @@ jobs:
 
       - name: Check image size and board ID
         run: python3 .github/scripts/check_px4.py build/${ARIADNE_TARGET}/${ARIADNE_TARGET}.px4
+
+      - name: Every module the vehicle startup scripts start is built
+        run: |
+          python3 .github/scripts/check_startup_modules.py \
+            --boardconfig build/${ARIADNE_TARGET}/boardconfig \
+            --init-dir build/${ARIADNE_TARGET}/etc/init.d
 
       - name: Check the bootloader is in ROMFS and builds as an ELF
         run: |
